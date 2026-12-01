@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <inttypes.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -156,73 +157,81 @@ int main(void)
 #endif
 	if ( setuid(0) != 0 ) {
 		perror("setuid");
-		return 1;
+		return EXIT_FAILURE;
 	}
 	if ( savedata_maxver_init() != 0 ) {
 		fprintf(stderr, "Failed to get savedata max versions.\n");
-		return 1;
+		return EXIT_FAILURE;
 	}
 	srand(time(NULL));
 	if ( config_init() != 0 ) {
 		fprintf(stderr, "Failed to initialize config file %s.\n", CONFIG_PATH);
-		return 1;
+		return EXIT_FAILURE;
 	}
 	uint16_t port;
 	if ( config_get_u16("port", &port) != 0 || !config_exists("saveDirectory") ) {
 		fprintf(stderr, "Invalid config file %s.\n", CONFIG_PATH);
-		return 1;
+		return EXIT_FAILURE;
 	}
 
-	int sock = socket(AF_INET, SOCK_STREAM, 0);
-	if (sock < 0) {
-		perror("socket");
-		return 1;
-	}
-
-	struct sockaddr_in addr = {0};
-	addr.sin_family = AF_INET;
-	addr.sin_addr.s_addr = htonl(INADDR_ANY);
-	addr.sin_port = htons(port);
-
-	if ( bind(sock, (struct sockaddr *)&addr, sizeof(addr)) != 0 ) {
-		perror("bind");
-		close(sock);
-		return 1;
-	}
-
-	if ( listen(sock, SOMAXCONN) != 0 ) {
-		perror("listen");
-		close(sock);
-		return 1;
-	}
-
-	printf("CECIE-payload is listening on port %" PRIu16 ".\n", port);
-
-	struct sockaddr_in client_addr;
-	socklen_t addr_len;
-	int client;
 	for (;;) {
-		addr_len = sizeof(client_addr);
-		client = accept(sock, (struct sockaddr *)&client_addr, &addr_len);
-		if (client < 0)
-			continue;
-
-		int *arg = malloc(sizeof(int));
-		if (arg == NULL) {
-			close(client);
-			continue;
+		int sock = socket(AF_INET, SOCK_STREAM, 0);
+		if (sock < 0) {
+			perror("socket");
+			goto retry;
 		}
-		*arg = client;
 
-		pthread_t t;
-		if ( pthread_create(&t, NULL, handle_client, arg) != 0 ) {
-			free(arg);
-			close(client);
-			continue;
+		struct sockaddr_in addr = {0};
+		addr.sin_family = AF_INET;
+		addr.sin_addr.s_addr = htonl(INADDR_ANY);
+		addr.sin_port = htons(port);
+
+		if ( bind(sock, (struct sockaddr *)&addr, sizeof(addr)) != 0 ) {
+			perror("bind");
+			goto retry;
 		}
-		pthread_detach(t);
+
+		if ( listen(sock, SOMAXCONN) != 0 ) {
+			perror("listen");
+			goto retry;
+		}
+
+		printf("CECIE-payload is listening on port %" PRIu16 ".\n", port);
+
+		struct sockaddr_in client_addr;
+		socklen_t addr_len;
+		int client;
+		for (;;) {
+			addr_len = sizeof(client_addr);
+			client = accept(sock, (struct sockaddr *)&client_addr, &addr_len);
+			if (client < 0) {
+				if (errno == 0xA3)
+					goto retry;
+				continue;
+			}
+
+			int *arg = malloc(sizeof(int));
+			if (arg == NULL) {
+				close(client);
+				return EXIT_FAILURE;
+			}
+			*arg = client;
+
+			pthread_t t;
+			if ( pthread_create(&t, NULL, handle_client, arg) != 0 ) {
+				free(arg);
+				close(client);
+				continue;
+			}
+			pthread_detach(t);
+		}
+
+retry:
+		if (sock >= 0)
+			close(sock);
+		sleep(10);
 	}
 
-	return 0;
+	return EXIT_SUCCESS;
 }
 
