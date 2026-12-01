@@ -16,38 +16,62 @@
 
 # Taken from samples and modified
 
-PS4_HOST ?= ps4
-PS4_PORT ?= 9021
+HOST ?= PS
+PORT ?= 9021
 
-ifdef PS4_PAYLOAD_SDK
-    include $(PS4_PAYLOAD_SDK)/toolchain/orbis.mk
+ifdef PS5
+	ifdef PS5_PAYLOAD_SDK
+		include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
+	else
+		$(error PS5_PAYLOAD_SDK is undefined)
+	endif
+	HOST := $(PS5_HOST)
+	PORT := $(PS5_PORT)
+	DEPLOY := $(PS5_DEPLOY)
+	OBJ_DIR := ps5obj
+	PAYLOAD := ps5cecie.elf
 else
-    $(error PS4_PAYLOAD_SDK is undefined)
+	ifdef PS4_PAYLOAD_SDK
+		include $(PS4_PAYLOAD_SDK)/toolchain/orbis.mk
+	else
+		$(error PS4_PAYLOAD_SDK is undefined)
+	endif
+	HOST := $(PS4_HOST)
+	PORT := $(PS4_PORT)
+	DEPLOY := $(PS4_DEPLOY)
+	OBJ_DIR := ps4obj
+	PAYLOAD := ps4cecie.elf
 endif
-
-PAYLOAD := cecie.elf
 
 SRC_DIR := source
 INC_DIR := include
 
 SRCS := $(wildcard $(SRC_DIR)/*.c)
 HDRS := $(wildcard $(INC_DIR)/*.h)
-OBJS := $(patsubst $(SRC_DIR)/%.c,%.o,$(SRCS))
+OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 
 CFLAGS := -Wall -Werror -g
+ifdef PS5
+	CFLAGS += -DPS5
+endif
 LIBS := -lSceFsInternalForVsh
 
 all: $(PAYLOAD)
 
-%.o: $(SRC_DIR)/%.c $(HDRS)
+$(OBJ_DIR):
+	mkdir -p $(OBJ_DIR)
+
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c $(HDRS) | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.elf: $(OBJS)
 	$(CC) $(CFLAGS) $(LIBS) $^ -o $@
 
 clean:
-	-rm -f *.o *.elf
+	-rm -rf ps4obj ps5obj *.elf
 
 test: $(PAYLOAD)
-	$(PS4_DEPLOY) -i -h $(PS4_HOST) -p $(PS4_PORT) $^
+	$(DEPLOY) -i -h $(HOST) -p $(PORT) $^
+
+.PHONY: all clean test
 

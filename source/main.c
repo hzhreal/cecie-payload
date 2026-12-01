@@ -1,5 +1,7 @@
+#include <inttypes.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,12 +9,16 @@
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
-#include <inttypes.h>
 
-#include "../include/savedata.h"
-#include "../include/tiny-json.h"
+#ifdef PS5
+#include <ps5/kernel.h>
+#endif
+
 #include "../include/commands.h"
 #include "../include/config.h"
+#include "../include/savedata.h"
+#include "../include/sealedkey.h"
+#include "../include/tiny-json.h"
 
 static inline const char *json_get_str(const json_t *obj, const char *p)
 {
@@ -28,6 +34,14 @@ static inline int json_get_int(const json_t *obj, const char *p)
 	if (a == NULL || json_getType(a) != JSON_INTEGER)
 		return -1;
 	return json_getInteger(a);
+}
+
+static inline bool json_get_bool(const json_t *obj, const char *p)
+{
+	const json_t *a = json_getProperty(obj, p);
+	if (a == NULL || json_getType(a) != JSON_BOOLEAN)
+		return false;
+	return json_getBoolean(a);
 }
 
 static void *handle_client(void *arg)
@@ -74,7 +88,7 @@ static void *handle_client(void *arg)
 		strncpy(out, cmd_update(savename, sourcefolder), sizeof(out));
 	}
 	else if ( strcmp(rt, "rtKeySet") == 0) {
-		const char *keyset = savedata_maxkeyset_get_str();
+		const char *keyset = savedata_maxver_get_str();
 		const char *o = SR_OK(KEYSET("%s"));
 		if (keyset != NULL)
 			snprintf(out, sizeof(out), o, keyset);
@@ -88,7 +102,8 @@ static void *handle_client(void *arg)
 		int blocks = json_get_int(create, "blocks");
 		if (savename == NULL || sourcefolder == NULL || blocks < 0)
 			goto exit;
-		strncpy(out, cmd_create(savename, sourcefolder, blocks), sizeof(out));
+		bool ppr = json_get_bool(create, "ppr");
+		strncpy(out, cmd_create(savename, sourcefolder, blocks, ppr), sizeof(out));
 	}
 	else if ( strcmp(rt, "rtDecryptSealedKey") == 0) {
 		const json_t *decsdkey = json_getProperty(json, "decsdkey");
@@ -133,12 +148,18 @@ exit:
 
 int main(void)
 {
+#ifdef PS5
+	if ( kernel_set_ucred_authid(getpid(), UINT64_C(0x4800000000000010)) != 0 ) {
+		fprintf(stderr, "Failed to set auth id.\n");
+		return 1;
+	}
+#endif
 	if ( setuid(0) != 0 ) {
 		perror("setuid");
 		return 1;
 	}
-	if ( savedata_maxkeyset() == 0 ) {
-		fprintf(stderr, "Failed to get keyset.\n");
+	if ( savedata_maxver_init() != 0 ) {
+		fprintf(stderr, "Failed to get savedata max versions.\n");
 		return 1;
 	}
 	srand(time(NULL));
