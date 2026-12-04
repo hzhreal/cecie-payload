@@ -13,31 +13,34 @@ static const char *savedata_mount_err(int r)
 {
 	switch (r) {
 		case -1:
-			return SR_INVALID(CODE("Invalid save image type."));
-		case -2:
 			return SR_INVALID(CODE("Save image not found or is a dir."));
+		case -2:
+			return SR_INVALID(CODE("Save image size is invalid."));
 		case -3:
-			return SR_INVALID(CODE("Save image size is not a multiple of the blocksize."));
 		case -4:
 		case -5:
-			return SR_INVALID(CODE("Failed to read save image key version."));
+			return SR_INVALID(CODE("Unable to process save image."));
 		case -6:
-			return SR_INVALID(CODE("Save image key version is unsupported."));
+			return SR_INVALID(CODE("Save image magic is invalid."));
 		case -7:
-			return SR_INVALID(CODE("Sealed key not found or is a dir."));
+			return SR_INVALID(CODE("Save image type is invalid."));
 		case -8:
-			return SR_INVALID(CODE("Sealed key size is invalid."));
+			return SR_INVALID(CODE("Save image key version is unsupported."));
 		case -9:
+			return SR_INVALID(CODE("Sealed key not found or is a dir."));
 		case -10:
-			return SR_INVALID(CODE("Failed to read sealed key."));
+			return SR_INVALID(CODE("Sealed key size is invalid."));
 		case -11:
-			return SR_INVALID(CODE("Sealed key version is unsupported."));
 		case -12:
-			return SR_INVALID(CODE("Failed to decrypt sealed key."));
+			return SR_INVALID(CODE("Unable to process sealed key."));
 		case -13:
-			return SR_INVALID(CODE("Failed to mount PS4 save."));
+			return SR_INVALID(CODE("Sealed key magic is invalid"));
 		case -14:
-			return SR_INVALID(CODE("Failed to mount PS5 save."));
+			return SR_INVALID(CODE("Sealed key version is unsupported."));
+		case -15:
+			return SR_INVALID(CODE("Failed to decrypt sealed key."));
+		case -16:
+			return SR_INVALID(CODE("Failed to mount save."));
 		default:
 			return "";
 	}

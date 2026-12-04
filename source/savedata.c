@@ -128,42 +128,18 @@ const char *savedata_maxver_get_str(void)
 static int savedata_init(const char *path, SaveData *sd)
 {
 	struct stat s;
-	int fd;
-
-	// ps4 or ps5?
-	int type = sceFsSaveDataGetImageType(path);
-	uint32_t block_size;
-	uint32_t max_sd_key_ver;
-	switch (type) {
-		case PS4:
-			sd->type = PS4;
-			block_size = DEFAULT_BLOCKSIZE_PS4;
-			max_sd_key_ver = maxver_get()->sd_ps4;
-			break;
-		case PS5_1:
-			sd->type = PS5_1;
-			block_size = DEFAULT_BLOCKSIZE_PS5;
-			max_sd_key_ver = maxver_get()->sd_ps5;
-			break;
-		case PS5_2:
-			sd->type = PS5_2;
-			block_size = DEFAULT_BLOCKSIZE_PS5;
-			max_sd_key_ver = maxver_get()->sd_ps5;
-			break;
-		default:
-			return -1;
-	}
-
-	// does volume exist and is the size valid?
 	if ( stat(path, &s) != 0 || S_ISDIR(s.st_mode) )
+		return -1;
+	if (s.st_size < 1024)
 		return -2;
-	if (s.st_size % block_size != 0)
-		return -3;
-
-	// read volume key ver
-	fd = open(path, O_RDONLY);
+	int fd = open(path, O_RDONLY);
 	if (fd == -1)
+		return -3;
+	uint64_t magic;
+	if ( pread(fd, &magic, sizeof(magic), 0x8) != sizeof(magic) ) {
+		close(fd);
 		return -4;
+	}
 	uint32_t sd_key_ver;
 	if ( pread(fd, &sd_key_ver, sizeof(sd_key_ver), 0x36C) != sizeof(sd_key_ver) ) {
 		close(fd);
@@ -171,13 +147,34 @@ static int savedata_init(const char *path, SaveData *sd)
 	}
 	close(fd);
 
-	// can we decrypt?
-	if (sd_key_ver > max_sd_key_ver)
+	if (magic != 0x01332A0B)
 		return -6;
+
+	int type = sceFsSaveDataGetImageType(path);
+	uint32_t max_sd_key_ver;
+	switch (type) {
+		case PS4:
+			sd->type = PS4;
+			max_sd_key_ver = maxver_get()->sd_ps4;
+			break;
+		case PS5_1:
+			sd->type = PS5_1;
+			max_sd_key_ver = maxver_get()->sd_ps5;
+			break;
+		case PS5_2:
+			sd->type = PS5_2;
+			max_sd_key_ver = maxver_get()->sd_ps5;
+			break;
+		default:
+			return -7;
+	}
+
+	if (sd_key_ver > max_sd_key_ver)
+		return -8;
+
 	strncpy(sd->volume_path, path, strlen(path));
 	sd->key_ver = sd_key_ver;
 
-	// how do we read sealed key?
 	char *sk_path;
 	off_t sk_off;
 	uint16_t max_sk_ver;
@@ -186,9 +183,9 @@ static int savedata_init(const char *path, SaveData *sd)
 			char volume_key_path[MAX_PATH_LEN];
 			snprintf(volume_key_path, sizeof(volume_key_path), "%s.bin", path);
 			if ( stat(volume_key_path, &s) != 0 || S_ISDIR(s.st_mode) )
-				return -7;
+				return -9;
 			if (s.st_size != sizeof(sd->sk.enc))
-				return -8;
+				return -10;
 
 			sk_path = volume_key_path;
 			sk_off = 0;
@@ -205,23 +202,23 @@ static int savedata_init(const char *path, SaveData *sd)
 			break;
 	}
 
-	// read sealed key
 	fd = open(sk_path, O_RDONLY);
 	if (fd == -1)
-		return -9;
+		return -11;
 	if ( pread(fd, sd->sk.enc, sizeof(sd->sk.enc), sk_off) != sizeof(sd->sk.enc) ) {
 		close(fd);
-		return -10;
+		return -12;
 	}
 	close(fd);
 
-	// can we decrypt?
+	if (!sealedkey_is_valid_magic(&sd->sk))
+		return -13;
 	if (sealedkey_get_version(&sd->sk) > max_sk_ver)
-		return -11;
+		return -14;
 
 	if (sd->type == PS4)
 		if ( sealedkey_decrypt(&sd->sk) != 0 )
-			return -12;
+			return -15;
 
 	return 0;
 }
@@ -303,7 +300,7 @@ int savedata_mount(const char *folderpath, const char *savename, const char *mou
 	sceFsInitMountSaveDataOpt(&opt);
 	opt.budget_id = "system";
 	if ( sceFsMountSaveData(&opt, volume_path, mountpath, mount_key) < 0 )
-		return -13;
+		return -16;
 
 	return 0;
 }

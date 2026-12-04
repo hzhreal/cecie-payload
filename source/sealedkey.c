@@ -1,4 +1,5 @@
 #include <fcntl.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -47,6 +48,19 @@ int sealedkey_verify(SealedKey *sk)
 	return sealedkey_call(sk, IOCTL_VERIFY_SK);
 }
 #endif
+
+bool sealedkey_is_valid_magic(const SealedKey *sk)
+{
+	return
+		sk->enc[0] == 'p' &&
+		sk->enc[1] == 'f' &&
+		sk->enc[2] == 's' &&
+		sk->enc[3] == 'S' &&
+		sk->enc[4] == 'K' &&
+		sk->enc[5] == 'K' &&
+		sk->enc[6] == 'e' &&
+		sk->enc[7] == 'y';
+}
 
 uint16_t sealedkey_get_version(const SealedKey *sk)
 {
