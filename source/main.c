@@ -123,8 +123,10 @@ static void *handle_client(void *arg)
 			elem = json_getSibling(elem);
 		}
 
-		if ( sealedkey_decrypt(&sk) != 0 )
+		if ( sealedkey_decrypt(&sk) != 0 ) {
+			strncpy(out, "Failed to decrypt sealed key.", sizeof(out));
 			goto res;
+		}
 		char arr[256] = "\"[";
 		char a[16];
 		for (int i = 0; i < sizeof(sk.dec); i++) {
