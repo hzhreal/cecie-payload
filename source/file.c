@@ -24,7 +24,7 @@ int copyfile(const char *src, const char *dst)
 	int fd_src = -1;
 	int fd_dst = -1;
 	int ret = 0;
-	uint8_t buf[16 << 10];
+	uint8_t buf[8 << 10];
 	ssize_t n;
 
 	fd_src = open(src, O_RDONLY);
@@ -91,6 +91,39 @@ int copydir(const char *src, const char *dst)
 	}
 
 	closedir(dir);
+	return 0;
+}
+
+off_t file_getsize(const char *path)
+{
+	struct stat s;
+	if ( stat(path, &s) != 0 || !S_ISREG(s.st_mode) )
+		return -1;
+	return s.st_size;
+}
+
+ssize_t readfile(const char *path, uint8_t *buf, size_t n, off_t off)
+{
+	int fd = open(path, O_RDONLY);
+	if (fd == -1)
+		return -1;
+
+	ssize_t ret = pread(fd, buf, n, off);
+	close(fd);
+	return ret;
+}
+
+int writefile(const char *path, uint8_t *buf, size_t n)
+{
+	int fd = open(path, O_CREAT | O_TRUNC | O_WRONLY, 0777);
+	if (fd == -1)
+		return -1;
+	if ( write(fd, buf, n) != n ) {
+		close(fd);
+		return -2;
+	}
+	close(fd);
+	
 	return 0;
 }
 

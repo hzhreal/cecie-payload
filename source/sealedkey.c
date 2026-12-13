@@ -47,6 +47,11 @@ int sealedkey_verify(SealedKey *sk)
 {
 	return sealedkey_call(sk, IOCTL_VERIFY_SK);
 }
+#else
+int sealedkey_verify(SealedKey *sk)
+{
+	return 0;
+}
 #endif
 
 bool sealedkey_is_valid_magic(const SealedKey *sk)

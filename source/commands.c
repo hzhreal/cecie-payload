@@ -13,7 +13,7 @@ static const char *savedata_mount_err(int r)
 {
 	switch (r) {
 		case -1:
-			return SR_INVALID(CODE("Save image not found or is a dir."));
+			return SR_INVALID(CODE("Save image not found or is not a file."));
 		case -2:
 			return SR_INVALID(CODE("Save image size is invalid."));
 		case -3:
@@ -27,20 +27,37 @@ static const char *savedata_mount_err(int r)
 		case -8:
 			return SR_INVALID(CODE("Save image key version is unsupported."));
 		case -9:
-			return SR_INVALID(CODE("Sealed key not found or is a dir."));
+			return SR_INVALID(CODE("Sealed key not found or is not a file."));
 		case -10:
 			return SR_INVALID(CODE("Sealed key size is invalid."));
 		case -11:
+			return SR_INVALID(CODE("Unable to read sealed key."));
 		case -12:
-			return SR_INVALID(CODE("Unable to process sealed key."));
-		case -13:
 			return SR_INVALID(CODE("Sealed key magic is invalid"));
-		case -14:
+		case -13:
 			return SR_INVALID(CODE("Sealed key version is unsupported."));
-		case -15:
+		case -14:
 			return SR_INVALID(CODE("Failed to decrypt sealed key."));
+		case -15:
+			return SR_INVALID(CODE("Failed to read PS5PARAM."));
 		case -16:
+			return SR_INVALID(CODE("PS5PARAM is invalid."));
+		case -17:
 			return SR_INVALID(CODE("Failed to mount save."));
+		case -18:
+			return SR_INVALID(CODE("Failed to write PS5PARAM sfo to mount point."));
+		default:
+			return "";
+	}
+}
+
+static const char *savedata_commit_err(int r)
+{
+	switch (r) {
+		case -1:
+			return SR_INVALID(CODE("Failed to read param.sfo from mount point."));
+		case -2:
+			return SR_INVALID(CODE("Failed to write PS5PARAM to save."));
 		default:
 			return "";
 	}
@@ -48,20 +65,21 @@ static const char *savedata_mount_err(int r)
 
 const char *cmd_dump(const char *savename, const char *targetfolder)
 {
-	char mountpath[MAX_PATH_LEN];
-	char randstr[RANDSTR_LEN];
 	struct stat s;
-	const char *savefolder = config_get_str("saveDirectory");
-
 	if ( stat(targetfolder, &s) != 0 || !S_ISDIR(s.st_mode) )
 		return SR_INVALID(CODE("Target folder does not exist or is not a dir."));
 
+	char randstr[RANDSTR_LEN];
 	get_randstr(randstr);
+
+	char mountpath[MAX_PATH_LEN];
 	snprintf(mountpath, sizeof(mountpath), "/data/%s", randstr);
 	rmdir(mountpath);
 	mkdir(mountpath, 0777);
 
-	int r = savedata_mount(savefolder, savename, mountpath);
+	const char *savefolder = config_get_str("saveDirectory");
+	SaveData sd = {0};
+	int r = savedata_mount(&sd, savefolder, savename, mountpath);
 	if (r != 0) {
 		rmdir(mountpath);
 		return savedata_mount_err(r);
@@ -79,20 +97,21 @@ const char *cmd_dump(const char *savename, const char *targetfolder)
 
 const char *cmd_update(const char *savename, const char *sourcefolder)
 {
-	char mountpath[MAX_PATH_LEN];
-	char randstr[RANDSTR_LEN];
 	struct stat s;
-	const char *savefolder = config_get_str("saveDirectory");
-
 	if ( stat(sourcefolder, &s) != 0 || !S_ISDIR(s.st_mode) )
 		return SR_INVALID(CODE("Source folder does not exist or is not a dir."));
 
+	char randstr[RANDSTR_LEN];
 	get_randstr(randstr);
+
+	char mountpath[MAX_PATH_LEN];
 	snprintf(mountpath, sizeof(mountpath), "/data/%s", randstr);
 	rmdir(mountpath);
 	mkdir(mountpath, 0777);
 
-	int r = savedata_mount(savefolder, savename, mountpath);
+	const char *savefolder = config_get_str("saveDirectory");
+	SaveData sd = {0};
+	int r = savedata_mount(&sd, savefolder, savename, mountpath);
 	if (r != 0) {
 		rmdir(mountpath);
 		return savedata_mount_err(r);
@@ -102,8 +121,11 @@ const char *cmd_update(const char *savename, const char *sourcefolder)
 		rmdir(mountpath);
 		return SR_INVALID(CODE("Copy failed."));
 	}
+	r = savedata_commit(&sd, mountpath);
 	savedata_umount(mountpath);
 	rmdir(mountpath);
+	if (r != 0)
+		return savedata_commit_err(r);
 	
 	return SR_OK("");
 }
