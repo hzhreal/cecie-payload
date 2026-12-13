@@ -1,4 +1,5 @@
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -17,6 +18,24 @@ void get_randstr(char str[RANDSTR_LEN])
         str[i] = charset[rand() % (sizeof(charset) - 1)];
     }
     str[RANDSTR_LEN - 1] = '\0';
+}
+
+int path_concat(char path[restrict MAX_PATH_LEN], const char *restrict a, const char *restrict b)
+{
+	if ( strlen(a) + strlen(b) > MAX_PATH_LEN - 1)
+		return -1;
+	if ( snprintf(path, MAX_PATH_LEN, "%s%s", a, b) < 0 )
+		return -2;
+	return 0;
+}
+
+int path_join(char path[restrict MAX_PATH_LEN], const char *restrict a, const char *restrict b)
+{
+	if ( strlen(a) + strlen("/") + strlen(b) > MAX_PATH_LEN - 1)
+		return -1;
+	if ( snprintf(path, MAX_PATH_LEN, "%s/%s", a, b) < 0 )
+		return -2;
+	return 0;
 }
 
 int copyfile(const char *src, const char *dst)
@@ -62,43 +81,64 @@ int copydir(const char *src, const char *dst)
 	char p2[MAX_PATH_LEN];
 	int r;
 
-	mkdir(dst, 0777);
+	if ( mkdir(dst, 0777) != 0 && errno != EEXIST )
+		return -5;
 
 	dir = opendir(src);
 	if (dir == NULL)
-		return -1;
+		return -6;
 
-	while ( (entry = readdir(dir)) != NULL ) {
+	while ( (errno = 0, entry = readdir(dir)) != NULL ) {
 		if ( strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0 )
 			continue;
 
-		snprintf(p1, sizeof(p1), "%s/%s", src, entry->d_name);
+		if ( path_join(p1, src, entry->d_name) != 0 ) {
+			closedir(dir);
+			return -7;
+		}
+		if ( path_join(p2, dst, entry->d_name) != 0 ) {
+			closedir(dir);
+			return -8;
+		}
 
 		if (entry->d_type == DT_DIR) {
-			snprintf(p2, sizeof(p2), "%s/%s", dst, entry->d_name);
 			if ( ( r = copydir(p1, p2) ) != 0 ) {
 				closedir(dir);
 				return r;
 			}
 		}
 		else if (entry->d_type == DT_REG) {
-			snprintf(p2, sizeof(p2), "%s/%s", dst, entry->d_name);
 			if ( copyfile(p1, p2) != 0 ) {
 				closedir(dir);
-				return -2;
+				return -9;
 			}
 		}
 	}
-
+	r = errno;
 	closedir(dir);
+	if (r != 0)
+		return -10;
+
+	return 0;
+}
+
+int isdir(const char *path)
+{
+	struct stat s;
+	if ( stat(path, &s) != 0 )
+		return -1;
+	if ( !S_ISDIR(s.st_mode) )
+		return -2;
 	return 0;
 }
 
 off_t file_getsize(const char *path)
 {
 	struct stat s;
-	if ( stat(path, &s) != 0 || !S_ISREG(s.st_mode) )
+	if ( stat(path, &s) != 0 )
 		return -1;
+	if ( !S_ISREG(s.st_mode) )
+		return -2;
 	return s.st_size;
 }
 

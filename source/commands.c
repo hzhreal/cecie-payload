@@ -1,5 +1,5 @@
+#include <errno.h>
 #include <stdbool.h>
-#include <stdio.h>
 #include <stdint.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -27,24 +27,28 @@ static const char *savedata_mount_err(int r)
 		case -8:
 			return SR_INVALID(CODE("Save image key version is unsupported."));
 		case -9:
-			return SR_INVALID(CODE("Sealed key not found or is not a file."));
+			return SR_INVALID(CODE("Path size limit reached."));
 		case -10:
-			return SR_INVALID(CODE("Sealed key size is invalid."));
+			return SR_INVALID(CODE("Sealed key not found or is not a file."));
 		case -11:
-			return SR_INVALID(CODE("Unable to read sealed key."));
+			return SR_INVALID(CODE("Sealed key size is invalid."));
 		case -12:
-			return SR_INVALID(CODE("Sealed key magic is invalid"));
+			return SR_INVALID(CODE("Unable to read sealed key."));
 		case -13:
-			return SR_INVALID(CODE("Sealed key version is unsupported."));
+			return SR_INVALID(CODE("Sealed key magic is invalid"));
 		case -14:
-			return SR_INVALID(CODE("Failed to decrypt sealed key."));
+			return SR_INVALID(CODE("Sealed key version is unsupported."));
 		case -15:
-			return SR_INVALID(CODE("Failed to read PS5PARAM."));
+			return SR_INVALID(CODE("Failed to decrypt sealed key."));
 		case -16:
-			return SR_INVALID(CODE("PS5PARAM is invalid."));
+			return SR_INVALID(CODE("Failed to read PS5PARAM."));
 		case -17:
-			return SR_INVALID(CODE("Failed to mount save."));
+			return SR_INVALID(CODE("PS5PARAM is invalid."));
 		case -18:
+			return SR_INVALID(CODE("Failed to mount save."));
+		case -19:
+			return SR_INVALID(CODE("Path size limit reached."));
+		case -20:
 			return SR_INVALID(CODE("Failed to write PS5PARAM sfo to mount point."));
 		default:
 			return "";
@@ -55,8 +59,10 @@ static const char *savedata_commit_err(int r)
 {
 	switch (r) {
 		case -1:
-			return SR_INVALID(CODE("Failed to read param.sfo from mount point."));
+			return SR_INVALID(CODE("Path size limit reached."));
 		case -2:
+			return SR_INVALID(CODE("Failed to read param.sfo from mount point."));
+		case -3:
 			return SR_INVALID(CODE("Failed to write PS5PARAM to save."));
 		default:
 			return "";
@@ -65,65 +71,73 @@ static const char *savedata_commit_err(int r)
 
 const char *cmd_dump(const char *savename, const char *targetfolder)
 {
-	struct stat s;
-	if ( stat(targetfolder, &s) != 0 || !S_ISDIR(s.st_mode) )
+	if ( isdir(targetfolder) != 0 )
 		return SR_INVALID(CODE("Target folder does not exist or is not a dir."));
 
 	char randstr[RANDSTR_LEN];
 	get_randstr(randstr);
 
-	char mountpath[MAX_PATH_LEN];
-	snprintf(mountpath, sizeof(mountpath), "/data/%s", randstr);
-	rmdir(mountpath);
-	mkdir(mountpath, 0777);
+	char mount_path[MAX_PATH_LEN];
+	if ( path_join(mount_path, "/data", randstr) != 0 )
+		return SR_INVALID(CODE("Path size limit reached."));
+	if ( mkdir(mount_path, 0777) != 0 && errno != EEXIST )
+		return SR_INVALID(CODE("Failed to create mount dir."));
 
 	const char *savefolder = config_get_str("saveDirectory");
+	char image_path[MAX_PATH_LEN];
+	if ( path_join(image_path, savefolder, savename) != 0 )
+		return SR_INVALID(CODE("Path size limit reached."));
+
 	SaveData sd = {0};
-	int r = savedata_mount(&sd, savefolder, savename, mountpath);
+	int r = savedata_mount(&sd, image_path, mount_path);
 	if (r != 0) {
-		rmdir(mountpath);
+		rmdir(mount_path);
 		return savedata_mount_err(r);
 	}
-	if ( copydir(mountpath, targetfolder) != 0 ) {
-		savedata_umount(mountpath);
-		rmdir(mountpath);
+	if ( copydir(mount_path, targetfolder) != 0 ) {
+		savedata_umount(mount_path);
+		rmdir(mount_path);
 		return SR_INVALID(CODE("Copy failed."));
 	}
-	savedata_umount(mountpath);
-	rmdir(mountpath);
+	savedata_umount(mount_path);
+	rmdir(mount_path);
 	
 	return SR_OK("");
 }
 
 const char *cmd_update(const char *savename, const char *sourcefolder)
 {
-	struct stat s;
-	if ( stat(sourcefolder, &s) != 0 || !S_ISDIR(s.st_mode) )
+	if ( isdir(sourcefolder) != 0 )
 		return SR_INVALID(CODE("Source folder does not exist or is not a dir."));
 
 	char randstr[RANDSTR_LEN];
 	get_randstr(randstr);
 
-	char mountpath[MAX_PATH_LEN];
-	snprintf(mountpath, sizeof(mountpath), "/data/%s", randstr);
-	rmdir(mountpath);
-	mkdir(mountpath, 0777);
+	char mount_path[MAX_PATH_LEN];
+	if ( path_join(mount_path, "/data", randstr) != 0 )
+		return SR_INVALID(CODE("Path size limit reached."));
+	if ( mkdir(mount_path, 0777) != 0 && errno != EEXIST )
+		return SR_INVALID(CODE("Failed to create mount dir."));
 
 	const char *savefolder = config_get_str("saveDirectory");
+	char image_path[MAX_PATH_LEN];
+	if ( path_join(image_path, savefolder, savename) != 0 )
+		return SR_INVALID(CODE("Path size limit reached."));
+
 	SaveData sd = {0};
-	int r = savedata_mount(&sd, savefolder, savename, mountpath);
+	int r = savedata_mount(&sd, image_path, mount_path);
 	if (r != 0) {
-		rmdir(mountpath);
+		rmdir(mount_path);
 		return savedata_mount_err(r);
 	}
-	if ( copydir(sourcefolder, mountpath) != 0 ) {
-		savedata_umount(mountpath);
-		rmdir(mountpath);
+	if ( copydir(sourcefolder, mount_path) != 0 ) {
+		savedata_umount(mount_path);
+		rmdir(mount_path);
 		return SR_INVALID(CODE("Copy failed."));
 	}
-	r = savedata_commit(&sd, mountpath);
-	savedata_umount(mountpath);
-	rmdir(mountpath);
+	r = savedata_commit(&sd, mount_path);
+	savedata_umount(mount_path);
+	rmdir(mount_path);
 	if (r != 0)
 		return savedata_commit_err(r);
 	
@@ -132,17 +146,21 @@ const char *cmd_update(const char *savename, const char *sourcefolder)
 
 const char *cmd_create(const char *savename, const char *sourcefolder, unsigned int blocks, bool ppr)
 {
-	struct stat s;
-	if ( stat(sourcefolder, &s) != 0 || !S_ISDIR(s.st_mode))
+	if ( isdir(sourcefolder) != 0 )
 		return SR_INVALID(CODE("Source folder does not exist or is not a dir."));
 
+	const char *savefolder = config_get_str("saveDirectory");
+	char image_path[MAX_PATH_LEN];
+	if ( path_join(image_path, savefolder, savename) != 0 )
+		return SR_INVALID(CODE("Path size limit reached."));
+
 	if (!ppr) {
-		if ( savedata_create(sourcefolder, savename, blocks) != 0 )
+		if ( savedata_create(image_path, blocks) != 0 )
 			return SR_INVALID(CODE("Failed to create PS4 save."));
 	}
 	else {
 #ifdef PS5
-		if ( savedata_ppr_create(sourcefolder, savename, blocks) != 0 )
+		if ( savedata_ppr_create(image_path, blocks) != 0 )
 			return SR_INVALID(CODE("Failed to create PS5 save."));
 #else
 		return SR_INVALID(CODE("Unsupported argument \"ppr\"."));

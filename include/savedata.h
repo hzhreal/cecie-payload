@@ -19,7 +19,7 @@ typedef enum {
 } SaveDataType;
 
 typedef struct {
-	char volume_path[MAX_PATH_LEN];
+	char image_path[MAX_PATH_LEN];
 	SaveDataType type;
 	uint32_t key_ver;
 	SealedKey sk;
@@ -28,9 +28,9 @@ typedef struct {
 
 const char *savedata_maxver_get_str(void);
 int savedata_maxver_init(void);
-int savedata_mount(SaveData *sd, const char *folderpath, const char *savename, const char *mountpath);
-int savedata_commit(SaveData *sd, const char *mountpath);
-int savedata_umount(const char *mountpath);
-int savedata_create(const char *folderpath, const char *savename, unsigned int blocks);
-int savedata_ppr_create(const char *folderpath, const char *savename, unsigned int blocks);
+int savedata_mount(SaveData *sd, const char *image_path, const char *mount_path);
+int savedata_commit(SaveData *sd, const char *mount_path);
+int savedata_umount(const char *mount_path);
+int savedata_create(const char *image_path, unsigned int blocks);
+int savedata_ppr_create(const char *image_path, unsigned int blocks);
 

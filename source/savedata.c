@@ -46,9 +46,9 @@ typedef struct {
 int sceFsUfsAllocateSaveData(int fd, uint64_t image_size, uint64_t image_flags, int ext);
 int sceFsInitCreatePfsSaveDataOpt(SceFsCreatePfsSaveDataOpt *opt);
 // unk gets passed in PFS_IOCTL_FORMAT struct rounded up to a multiple of the blocksize
-int sceFsCreatePfsSaveDataImage(SceFsCreatePfsSaveDataOpt *opt, const char *volume_path, int unk, uint64_t volume_size, uint8_t mount_key[32]);
+int sceFsCreatePfsSaveDataImage(SceFsCreatePfsSaveDataOpt *opt, const char *image_path, int unk, uint64_t image_size, uint8_t mount_key[32]);
 int sceFsInitMountSaveDataOpt(SceFsMountSaveDataOpt *opt);
-int sceFsMountSaveData(SceFsMountSaveDataOpt *opt, const char *volume_path, const char *mount_path, uint8_t mount_key[32]);
+int sceFsMountSaveData(SceFsMountSaveDataOpt *opt, const char *image_path, const char *mount_path, uint8_t mount_key[32]);
 int sceFsInitUmountSaveDataOpt(SceFsUmountSaveDataOpt *opt);
 // if flag, then 1 << 19 gets passed to second arg of unmount
 int sceFsUmountSaveData(SceFsUmountSaveDataOpt *opt, const char *mount_path, int lvd_handle, bool flag);
@@ -56,28 +56,28 @@ int sceFsUmountSaveData(SceFsUmountSaveDataOpt *opt, const char *mount_path, int
 #ifdef PS5
 // flag_seed is 0 or -1, sets opt->flags to 0, 0x80 respectively
 int sceFsTransactionSaveDataInitMountOpt(SceFsTransactionSaveDataMountOpt *opt, int flag_seed);
-int sceFsTransactionSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *volume_path, const char *mount_path, uint8_t mount_key[32]);
-int sceFsTransactionPprSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *volume_path, const char *mount_path);
-int sceFsTransactionPprNoCowSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *volume_path, const char *mount_path);
+int sceFsTransactionSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *image_path, const char *mount_path, uint8_t mount_key[32]);
+int sceFsTransactionPprSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *image_path, const char *mount_path);
+int sceFsTransactionPprNoCowSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *image_path, const char *mount_path);
 int sceFsInitCreatePprPfsSaveDataOpt(SceFsCreatePprPfsSaveDataOpt *opt);
-int sceFsTransactionSaveDataReadParam(const char *path, PS5Param *pp, uint32_t n);
-int sceFsTransactionSaveDataWriteParam(const char *path, PS5Param *pp, uint32_t n);
+int sceFsTransactionSaveDataReadParam(const char *image_path, PS5Param *pp, uint32_t n);
+int sceFsTransactionSaveDataWriteParam(const char *image_path, PS5Param *pp, uint32_t n);
 // unk gets passed in PFS_IOCTL_FORMAT_SD_FSV2 struct rounded up to a multiple of the blocksize
-int sceFsCreatePprPfsSaveDataImage(SceFsCreatePprPfsSaveDataOpt *opt, const char *volume_path, int unk, uint64_t volume_size);
-int sceFsSaveDataGetImageType(const char *path);
+int sceFsCreatePprPfsSaveDataImage(SceFsCreatePprPfsSaveDataOpt *opt, const char *image_path, int unk, uint64_t image_size);
+int sceFsSaveDataGetImageType(const char *image_path);
 #else
 int sceFsTransactionSaveDataInitMountOpt(SceFsTransactionSaveDataMountOpt *opt, int flag_seed) {
 	return 0;
 }
-int sceFsTransactionSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *volume_path, const char *mount_path, uint8_t mount_key[32])
+int sceFsTransactionSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *image_path, const char *mount_path, uint8_t mount_key[32])
 {
 	return 0;
 }
-int sceFsTransactionPprSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *volume_path, const char *mount_path)
+int sceFsTransactionPprSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *image_path, const char *mount_path)
 {
 	return 0;
 }
-int sceFsTransactionPprNoCowSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *volume_path, const char *mount_path)
+int sceFsTransactionPprNoCowSaveDataMount(SceFsTransactionSaveDataMountOpt *opt, const char *image_path, const char *mount_path)
 {
 	return 0;
 }
@@ -85,20 +85,20 @@ int sceFsInitCreatePprPfsSaveDataOpt(SceFsCreatePprPfsSaveDataOpt *opt)
 {
 	return 0;
 }
-int sceFsTransactionSaveDataReadParam(const char *path, PS5Param *pp, uint32_t n)
+int sceFsTransactionSaveDataReadParam(const char *image_path, PS5Param *pp, uint32_t n)
 {
 	return 0;
 }
-int sceFsTransactionSaveDataWriteParam(const char *path, PS5Param *pp, uint32_t n) {
+int sceFsTransactionSaveDataWriteParam(const char *image_path, PS5Param *pp, uint32_t n) {
 	return 0;
 }
-int sceFsCreatePprPfsSaveDataImage(SceFsCreatePprPfsSaveDataOpt *opt, const char *volume_path, int unk, uint64_t volume_size)
+int sceFsCreatePprPfsSaveDataImage(SceFsCreatePprPfsSaveDataOpt *opt, const char *image_path, int unk, uint64_t image_size)
 {
 	return 0;
 }
-int sceFsSaveDataGetImageType(const char *path)
+int sceFsSaveDataGetImageType(const char *image_path)
 {
-	int fd = open(path, O_RDONLY);
+	int fd = open(image_path, O_RDONLY);
 	if (fd == -1)
 		return -1;
 
@@ -143,14 +143,14 @@ const char *savedata_maxver_get_str(void)
 	return maxver_str;
 }
 
-static int savedata_init(const char *path, SaveData *sd)
+static int savedata_init(const char image_path[MAX_PATH_LEN], SaveData *sd)
 {
-	off_t size = file_getsize(path);
+	off_t size = file_getsize(image_path);
 	if (size < 0)
 		return -1;
 	if (size < 1024)
 		return -2;
-	int fd = open(path, O_RDONLY);
+	int fd = open(image_path, O_RDONLY);
 	if (fd == -1)
 		return -3;
 	uint64_t magic;
@@ -168,7 +168,7 @@ static int savedata_init(const char *path, SaveData *sd)
 	if (magic != 0x01332A0B)
 		return -6;
 
-	int type = sceFsSaveDataGetImageType(path);
+	int type = sceFsSaveDataGetImageType(image_path);
 	uint32_t max_sd_key_ver;
 	switch (type) {
 		case PS4:
@@ -190,7 +190,7 @@ static int savedata_init(const char *path, SaveData *sd)
 	if (sd_key_ver > max_sd_key_ver)
 		return -8;
 
-	strncpy(sd->volume_path, path, strlen(path));
+	strncpy(sd->image_path, image_path, strlen(image_path));
 	sd->key_ver = sd_key_ver;
 
 	char *sk_path;
@@ -198,15 +198,16 @@ static int savedata_init(const char *path, SaveData *sd)
 	uint16_t max_sk_ver;
 	switch (sd->type) {
 		case PS4: {
-			char volume_key_path[MAX_PATH_LEN];
-			snprintf(volume_key_path, sizeof(volume_key_path), "%s.bin", path);
-			size = file_getsize(volume_key_path);
-			if (size < 0)
+			char image_key_path[MAX_PATH_LEN];
+			if ( path_concat(image_key_path, image_path, ".bin") != 0 )
 				return -9;
-			if (size != sizeof(sd->sk.enc))
+			size = file_getsize(image_key_path);
+			if (size < 0)
 				return -10;
+			if (size != sizeof(sd->sk.enc))
+				return -11;
 
-			sk_path = volume_key_path;
+			sk_path = image_key_path;
 			sk_off = 0;
 			max_sk_ver = maxver_get()->sk_ps4;
 
@@ -214,7 +215,7 @@ static int savedata_init(const char *path, SaveData *sd)
 		}
 		case PS5_1:
 		case PS5_2:
-			sk_path = sd->volume_path;
+			sk_path = sd->image_path;
 			sk_off = 0x800;
 			max_sk_ver = maxver_get()->sk_ps5;
 
@@ -222,22 +223,22 @@ static int savedata_init(const char *path, SaveData *sd)
 	}
 
 	if ( readfile(sk_path, sd->sk.enc, sizeof(sd->sk.enc), sk_off) != sizeof(sd->sk.enc) )
-		return -11;
+		return -12;
 
 	if (!sealedkey_is_valid_magic(&sd->sk))
-		return -12;
-	if (sealedkey_get_version(&sd->sk) > max_sk_ver)
 		return -13;
+	if (sealedkey_get_version(&sd->sk) > max_sk_ver)
+		return -14;
 
 	if (sd->type == PS4)
 		if ( sealedkey_decrypt(&sd->sk) != 0 )
-			return -14;
+			return -15;
 
 	if (sd->type == PS5_2) {
-		if ( sceFsTransactionSaveDataReadParam(path, &sd->pp, sizeof(sd->pp)) < 0 )
-			return -15;
-		if (sd->pp.sfo_size > sizeof(sd->pp.sfo))
+		if ( sceFsTransactionSaveDataReadParam(image_path, &sd->pp, sizeof(sd->pp)) < 0 )
 			return -16;
+		if (sd->pp.sfo_size > sizeof(sd->pp.sfo))
+			return -17;
 	}
 
 	return 0;
@@ -253,7 +254,7 @@ int savedata_maxver_init(void)
 	int ret = 0;
 	SaveData sd = {0};
 
-	if ( savedata_create(TEMPFILE_DIRNAME, TEMPFILE_PS4_BASENAME, MIN_BLOCKS_PS4) != 0 ) {
+	if ( savedata_create(TEMPFILE_PS4, MIN_BLOCKS_PS4) != 0 ) {
 		ret = -2;
 		goto exit;
 	}
@@ -266,7 +267,7 @@ int savedata_maxver_init(void)
 	printf("Generated PS4 save: type=%d, sk_ver=%" PRIu16 ", sd_ver=%" PRIu32 "\n", sd.type, maxver.sk_ps4, maxver.sd_ps4);
 
 #ifdef PS5
-	if ( savedata_ppr_create(TEMPFILE_DIRNAME, TEMPFILE_PS5_BASENAME, MIN_BLOCKS_PS5) != 0 ) {
+	if ( savedata_ppr_create(TEMPFILE_PS5, MIN_BLOCKS_PS5) != 0 ) {
 		ret = -4;
 		goto exit;
 	}
@@ -297,12 +298,9 @@ exit:
 	return ret;
 }
 
-int savedata_mount(SaveData *sd, const char *folderpath, const char *savename, const char *mountpath)
+int savedata_mount(SaveData *sd, const char *image_path, const char *mount_path)
 {
-	char volume_path[MAX_PATH_LEN];
-	snprintf(volume_path, sizeof(volume_path), "%s/%s", folderpath, savename);
-
-	int ret = savedata_init(volume_path, sd);
+	int ret = savedata_init(image_path, sd);
 	if (ret != 0)
 		return ret;
 
@@ -320,52 +318,56 @@ int savedata_mount(SaveData *sd, const char *folderpath, const char *savename, c
 	SceFsMountSaveDataOpt opt;
 	sceFsInitMountSaveDataOpt(&opt);
 	opt.budget_id = "system";
-	if ( sceFsMountSaveData(&opt, volume_path, mountpath, mount_key) < 0 )
-		return -17;
+	if ( sceFsMountSaveData(&opt, image_path, mount_path, mount_key) < 0 )
+		return -18;
 
 	if (sd->type == PS5_2) {
 		char sfo_path[MAX_PATH_LEN];
-		snprintf(sfo_path, sizeof(sfo_path), "%s/sce_sys/param.sfo", mountpath);
+		if ( path_join(sfo_path, mount_path, "sce_sys/param.sfo") != 0 ) {
+			savedata_umount(mount_path);
+			return -19;
+		}
 		if ( writefile(sfo_path, sd->pp.sfo, sd->pp.sfo_size) != 0 ) {
-			savedata_umount(mountpath);
-			return -18;
+			savedata_umount(mount_path);
+			return -20;
 		}
 	}
 
 	return 0;
 }
 
-int savedata_commit(SaveData *sd, const char *mountpath)
+int savedata_commit(SaveData *sd, const char *mount_path)
 {
 	if (sd->type == PS5_2) {
 		char sfo_path[MAX_PATH_LEN];
-		snprintf(sfo_path, sizeof(sfo_path), "%s/sce_sys/param.sfo", mountpath);
+		if ( path_join(sfo_path, mount_path, "sce_sys/param.sfo") != 0 )
+			return -1;
 
 		ssize_t sfo_size = readfile(sfo_path, sd->pp.sfo, sizeof(sd->pp.sfo), 0);
 		if (sfo_size < 0)
-			return -1;
+			return -2;
 
-		sd->pp.magic = 0x4D41524150355350;
+		sd->pp.magic = UINT64_C(0x4D41524150355350);
 		sd->pp.version = 0;
 		sd->pp.sfo_size = sfo_size;
 		sd->pp.header_size = 14;
-		if ( sceFsTransactionSaveDataWriteParam(sd->volume_path, &sd->pp, sizeof(sd->pp)) < 0 )
-			return -2;
+		if ( sceFsTransactionSaveDataWriteParam(sd->image_path, &sd->pp, sizeof(sd->pp)) < 0 )
+			return -3;
 	}
 
 	return 0;
 }
 
-int savedata_umount(const char *mountpath)
+int savedata_umount(const char *mount_path)
 {
 	SceFsUmountSaveDataOpt opt;
 	sceFsInitUmountSaveDataOpt(&opt);
-	if ( sceFsUmountSaveData(&opt, mountpath, 0, false) < 0 )
+	if ( sceFsUmountSaveData(&opt, mount_path, 0, false) < 0 )
 		return -1;
 	return 0;
 }
 
-int savedata_create(const char *folderpath, const char *savename, unsigned int blocks)
+int savedata_create(const char *image_path, unsigned int blocks)
 {
 	SealedKey sk = {0};
 	if ( sealedkey_generate(&sk) != 0 )
@@ -373,51 +375,40 @@ int savedata_create(const char *folderpath, const char *savename, unsigned int b
 	if ( sealedkey_decrypt(&sk) != 0 )
 		return -2;
 
-	char volume_path[MAX_PATH_LEN];
-	snprintf(volume_path, sizeof(volume_path), "%s/%s", folderpath, savename);
-
-	int fd = open(volume_path, O_CREAT | O_TRUNC | O_WRONLY, 0777);
+	int fd = open(image_path, O_CREAT | O_TRUNC | O_WRONLY, 0777);
 	if (fd == -1)
 		return -3;
-	uint64_t volume_size = (uint64_t)blocks * DEFAULT_BLOCKSIZE_PS4;
-	if ( sceFsUfsAllocateSaveData(fd, volume_size, 0, 0) < 0 ) {
+	uint64_t image_size = (uint64_t)blocks * DEFAULT_BLOCKSIZE_PS4;
+	if ( sceFsUfsAllocateSaveData(fd, image_size, 0, 0) < 0 ) {
 		close(fd);
 		return -4;
 	}
 	close(fd);
 
-	char volume_key_path[MAX_PATH_LEN];
-	snprintf(volume_key_path, sizeof(volume_key_path), "%s.bin", volume_path);
-
-	fd = open(volume_key_path, O_CREAT | O_TRUNC | O_WRONLY, 0777);
-	if (fd == -1)
+	char sealedkey_path[MAX_PATH_LEN];
+	if ( path_concat(sealedkey_path, image_path, ".bin") != 0 )
 		return -5;
-	if ( write(fd, sk.enc, sizeof(sk.enc)) != sizeof(sk.enc) ) {
-		close(fd);
+
+	if ( writefile(sealedkey_path, sk.enc, sizeof(sk.enc)) != 0 )
 		return -6;
-	}
-	close(fd);
 
 	SceFsCreatePfsSaveDataOpt opt;
 	if ( sceFsInitCreatePfsSaveDataOpt(&opt) < 0 ) {
 		return -7;
 	}
-	if ( sceFsCreatePfsSaveDataImage(&opt, volume_path, 0, volume_size, sk.dec) < 0 )
+	if ( sceFsCreatePfsSaveDataImage(&opt, image_path, 0, image_size, sk.dec) < 0 )
 		return -8;
 
 	return 0;
 }
 
-int savedata_ppr_create(const char *folderpath, const char *savename, unsigned int blocks)
+int savedata_ppr_create(const char *image_path, unsigned int blocks)
 {
-	char volume_path[MAX_PATH_LEN];
-	snprintf(volume_path, sizeof(volume_path), "%s/%s", folderpath, savename);
-
-	int fd = open(volume_path, O_CREAT | O_TRUNC | O_WRONLY, 0777);
+	int fd = open(image_path, O_CREAT | O_TRUNC | O_WRONLY, 0777);
 	if (fd == -1)
 		return -1;
-	uint64_t volume_size = (uint64_t)blocks * DEFAULT_BLOCKSIZE_PS5;
-	if ( sceFsUfsAllocateSaveData(fd, volume_size, 0, 0) < 0 ) {
+	uint64_t image_size = (uint64_t)blocks * DEFAULT_BLOCKSIZE_PS5;
+	if ( sceFsUfsAllocateSaveData(fd, image_size, 0, 0) < 0 ) {
 		close(fd);
 		return -2;
 	}
@@ -427,7 +418,7 @@ int savedata_ppr_create(const char *folderpath, const char *savename, unsigned i
 	if ( sceFsInitCreatePprPfsSaveDataOpt(&opt) < 0 ) {
 		return -3;
 	}
-	if ( sceFsCreatePprPfsSaveDataImage(&opt, volume_path, 0, volume_size) < 0 )
+	if ( sceFsCreatePprPfsSaveDataImage(&opt, image_path, 0, image_size) < 0 )
 		return -4;
 
 	return 0;
