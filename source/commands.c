@@ -61,8 +61,9 @@ static const char *savedata_commit_err(int r)
 		case -1:
 			return SR_INVALID(CODE("Path size limit reached."));
 		case -2:
-			return SR_INVALID(CODE("Failed to read param.sfo from mount point."));
 		case -3:
+			return SR_INVALID(CODE("Failed to read param.sfo from mount point."));
+		case -4:
 			return SR_INVALID(CODE("Failed to write PS5PARAM to save."));
 		default:
 			return "";

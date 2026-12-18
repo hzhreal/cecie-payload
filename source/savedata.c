@@ -343,16 +343,18 @@ int savedata_commit(SaveData *sd, const char *mount_path)
 		if ( path_join(sfo_path, mount_path, "sce_sys/param.sfo") != 0 )
 			return -1;
 
-		ssize_t sfo_size = readfile(sfo_path, sd->pp.sfo, sizeof(sd->pp.sfo), 0);
+		off_t sfo_size = file_getsize(sfo_path);
 		if (sfo_size < 0)
 			return -2;
+		if ( readfile(sfo_path, sd->pp.sfo, sizeof(sd->pp.sfo), 0) != sfo_size )
+			return -3;
 
 		sd->pp.magic = UINT64_C(0x4D41524150355350);
 		sd->pp.version = 0;
 		sd->pp.sfo_size = sfo_size;
 		sd->pp.header_size = 14;
 		if ( sceFsTransactionSaveDataWriteParam(sd->image_path, &sd->pp, sizeof(sd->pp)) < 0 )
-			return -3;
+			return -4;
 	}
 
 	return 0;
