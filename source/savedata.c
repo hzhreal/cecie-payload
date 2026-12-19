@@ -385,21 +385,22 @@ int savedata_create(const char *image_path, unsigned int blocks)
 		close(fd);
 		return -4;
 	}
-	close(fd);
+	if ( close(fd) == -1 )
+		return -5;
 
 	char sealedkey_path[MAX_PATH_LEN];
 	if ( path_concat(sealedkey_path, image_path, ".bin") != 0 )
-		return -5;
+		return -6;
 
 	if ( writefile(sealedkey_path, sk.enc, sizeof(sk.enc)) != 0 )
-		return -6;
+		return -7;
 
 	SceFsCreatePfsSaveDataOpt opt;
 	if ( sceFsInitCreatePfsSaveDataOpt(&opt) < 0 ) {
-		return -7;
+		return -8;
 	}
 	if ( sceFsCreatePfsSaveDataImage(&opt, image_path, 0, image_size, sk.dec) < 0 )
-		return -8;
+		return -9;
 
 	return 0;
 }
@@ -414,14 +415,15 @@ int savedata_ppr_create(const char *image_path, unsigned int blocks)
 		close(fd);
 		return -2;
 	}
-	close(fd);
+	if ( close(fd) == -1 )
+		return -3;
 
 	SceFsCreatePprPfsSaveDataOpt opt;
 	if ( sceFsInitCreatePprPfsSaveDataOpt(&opt) < 0 ) {
-		return -3;
+		return -4;
 	}
 	if ( sceFsCreatePprPfsSaveDataImage(&opt, image_path, 0, image_size) < 0 )
-		return -4;
+		return -5;
 
 	return 0;
 }

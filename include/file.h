@@ -11,7 +11,7 @@ void get_randstr(char str[RANDSTR_LEN]);
 int path_concat(char path[restrict MAX_PATH_LEN], const char *restrict a, const char *restrict b);
 int path_join(char path[restrict MAX_PATH_LEN], const char *restrict a, const char *restrict b);
 
-int copyfile(const char *src, const char *dst);
+int copyfile(uint8_t *buf, size_t buf_size, const char *src, const char *dst);
 int copydir(const char *src, const char *dst);
 
 int isdir(const char *path);

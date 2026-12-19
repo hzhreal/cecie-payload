@@ -50,7 +50,7 @@ static void *handle_client(void *arg)
 	int client = *(int *)arg;
 	free(arg);
 
-	char buf[1024] = {0};
+	char buf[MAX_PATH_LEN * 2] = {0};
 	int n = recv(client, buf, sizeof(buf), 0);
 	if (n <= 0)
 		goto exit;
