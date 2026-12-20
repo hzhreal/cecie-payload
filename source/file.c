@@ -76,10 +76,10 @@ exit:
 
 #define KB_TO_BYTES(n) ((n) << 10)
 #define BUF_SIZE KB_TO_BYTES(64)
-#define MAX_FILE_COUNT 100000
+#define MAX_ENTRY_COUNT 100000
 #define MAX_NESTING_DEPTH 256
 
-static int copydir_(uint8_t *buf, size_t buf_size, const char *src, const char *dst, size_t nesting_depth, size_t *file_cnt)
+static int copydir_(uint8_t *buf, size_t buf_size, const char *src, const char *dst, size_t nesting_depth, size_t *entry_cnt)
 {
 	if (nesting_depth >= MAX_NESTING_DEPTH)
 		return -7;
@@ -113,26 +113,27 @@ static int copydir_(uint8_t *buf, size_t buf_size, const char *src, const char *
 		if ( strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0 )
 			continue;
 
-		if ( path_join(p1, src, entry->d_name) != 0 ) {
+		if ((*entry_cnt)++ >= MAX_ENTRY_COUNT) {
 			ret = -11;
 			goto exit;
 		}
-		if ( path_join(p2, dst, entry->d_name) != 0 ) {
+
+		if ( path_join(p1, src, entry->d_name) != 0 ) {
 			ret = -12;
+			goto exit;
+		}
+		if ( path_join(p2, dst, entry->d_name) != 0 ) {
+			ret = -13;
 			goto exit;
 		}
 
 		if (entry->d_type == DT_DIR) {
-			if ( ( r = copydir_(buf, buf_size, p1, p2, nesting_depth + 1, file_cnt) ) != 0 ) {
+			if ( ( r = copydir_(buf, buf_size, p1, p2, nesting_depth + 1, entry_cnt) ) != 0 ) {
 				ret = r;
 				goto exit;
 			}
 		}
 		else if (entry->d_type == DT_REG) {
-			if ((*file_cnt)++ >= MAX_FILE_COUNT) {
-				ret = -13;
-				goto exit;
-			}
 			if ( ( r = copyfile(buf, buf_size, p1, p2) ) != 0 ) {
 				ret = r;
 				goto exit;
@@ -156,8 +157,8 @@ int copydir(const char *src, const char *dst)
 	uint8_t *buf = malloc(BUF_SIZE);
 	if (buf == NULL)
 		return -6;
-	size_t file_cnt = 0;
-	int ret = copydir_(buf, BUF_SIZE, src, dst, 0, &file_cnt);
+	size_t entry_cnt = 0;
+	int ret = copydir_(buf, BUF_SIZE, src, dst, 0, &entry_cnt);
 	free(buf);
 	return ret;
 }
