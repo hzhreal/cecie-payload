@@ -8,7 +8,7 @@ typedef struct {
 	uint64_t magic; // =PS5PARAM
 	uint32_t version; // =0
 	uint32_t sfo_size;
-	uint32_t header_size; // =14
+	uint32_t header_size; // =20
 	uint8_t sfo[0x8000 - 20];
 } PS5Param;
 

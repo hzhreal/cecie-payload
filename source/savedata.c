@@ -352,7 +352,7 @@ int savedata_commit(SaveData *sd, const char *mount_path)
 		sd->pp.magic = UINT64_C(0x4D41524150355350);
 		sd->pp.version = 0;
 		sd->pp.sfo_size = sfo_size;
-		sd->pp.header_size = 14;
+		sd->pp.header_size = 20;
 		if ( sceFsTransactionSaveDataWriteParam(sd->image_path, &sd->pp, sizeof(sd->pp)) < 0 )
 			return -4;
 	}
