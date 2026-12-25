@@ -47,8 +47,11 @@ static const char *savedata_mount_err(int r)
 		case -18:
 			return SR_INVALID(CODE("Failed to mount save."));
 		case -19:
-			return SR_INVALID(CODE("Path size limit reached."));
 		case -20:
+			return SR_INVALID(CODE("Path size limit reached."));
+		case -21:
+			return SR_INVALID(CODE("Failed to create sce_sys dir at mount point."));
+		case -22:
 			return SR_INVALID(CODE("Failed to write PS5PARAM sfo to mount point."));
 		default:
 			return "";
@@ -145,7 +148,7 @@ const char *cmd_update(const char *savename, const char *sourcefolder)
 	return SR_OK("");
 }
 
-const char *cmd_create(const char *savename, const char *sourcefolder, unsigned int blocks, bool ppr)
+const char *cmd_create(const char *savename, const char *sourcefolder, uint32_t blocks, bool ppr, uint32_t system_blocks)
 {
 	if ( isdir(sourcefolder) != 0 )
 		return SR_INVALID(CODE("Source folder does not exist or is not a dir."));
@@ -161,10 +164,10 @@ const char *cmd_create(const char *savename, const char *sourcefolder, unsigned 
 	}
 	else {
 #ifdef PS5
-		if ( savedata_ppr_create(image_path, blocks) != 0 )
+		if ( savedata_ppr_create(image_path, blocks, system_blocks) != 0 )
 			return SR_INVALID(CODE("Failed to create PS5 save."));
 #else
-		return SR_INVALID(CODE("Unsupported argument \"ppr\"."));
+		return SR_INVALID(CODE("Unsupported arguments \"ppr\" and \"systemBlocks\"."));
 #endif
 	}
 	

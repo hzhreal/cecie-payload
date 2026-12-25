@@ -31,6 +31,6 @@ int savedata_maxver_init(void);
 int savedata_mount(SaveData *sd, const char *image_path, const char *mount_path);
 int savedata_commit(SaveData *sd, const char *mount_path);
 int savedata_umount(const char *mount_path);
-int savedata_create(const char *image_path, unsigned int blocks);
-int savedata_ppr_create(const char *image_path, unsigned int blocks);
+int savedata_create(const char *image_path, uint32_t blocks);
+int savedata_ppr_create(const char *image_path, uint32_t savedata_blocks, uint32_t system_blocks);
 

@@ -104,7 +104,13 @@ static void *handle_client(void *arg)
 		if (savename == NULL || sourcefolder == NULL || blocks < 0)
 			goto exit;
 		bool ppr = json_get_bool(create, "ppr");
-		strncpy(out, cmd_create(savename, sourcefolder, blocks, ppr), sizeof(out));
+		int system_blocks = 0;
+		if (ppr) {
+			system_blocks = json_get_int(create, "systemBlocks");
+			if (system_blocks < 0)
+				goto exit;
+		}
+		strncpy(out, cmd_create(savename, sourcefolder, blocks, ppr, system_blocks), sizeof(out));
 	}
 	else if ( strcmp(rt, "rtDecryptSealedKey") == 0) {
 		const json_t *decsdkey = json_getProperty(json, "decsdkey");
