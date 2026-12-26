@@ -73,6 +73,58 @@ static const char *savedata_commit_err(int r)
 	}
 }
 
+static const char *savedata_create_err(int r)
+{
+	switch (r) {
+		case -1:
+			return SR_INVALID(CODE("Failed to generate sealed key."));
+		case -2:
+			return SR_INVALID(CODE("Failed to decrypt generated sealed key."));
+		case -3:
+			return SR_INVALID(CODE("Failed to create save image."));
+		case -4:
+			return SR_INVALID(CODE("Failed to allocate save data."));
+		case -5:
+			return SR_INVALID(CODE("Failed to create save image."));
+		case -6:
+			return SR_INVALID(CODE("Path size limit reached."));
+		case -7:
+			return SR_INVALID(CODE("Failed to write sealed key to a file."));
+		case -8:
+			return SR_INVALID(CODE("Failed to format PS4 save image."));
+		default:
+			return "";
+	}
+}
+
+#ifdef PS5
+static const char *savedata_ppr_create_err(int r)
+{
+	switch (r) {
+		case -1:
+			return SR_INVALID(CODE("Failed to create save image."));
+		case -2:
+			return SR_INVALID(CODE("Failed to allocate save data."));
+		case -3:
+			return SR_INVALID(CODE("Failed to create save image."));
+		case -4:
+			return SR_INVALID(CODE("Failed to format PS5 save image."));
+		case -5:
+			return SR_INVALID(CODE("Failed to add system blocks to save image."));
+		case -6:
+			return SR_INVALID(CODE("Failed to create save image."));
+		case -7:
+			return SR_INVALID(CODE("Failed to allocate save data."));
+		case -8:
+			return SR_INVALID(CODE("Failed to create save image."));
+		case -9:
+			return SR_INVALID(CODE("Failed to write basic PS5PARAM to created save image."));
+		default:
+			return "";
+	}
+}
+#endif
+
 const char *cmd_dump(const char *savename, const char *targetfolder)
 {
 	if ( isdir(targetfolder) != 0 )
@@ -159,15 +211,17 @@ const char *cmd_create(const char *savename, const char *sourcefolder, uint32_t 
 		return SR_INVALID(CODE("Path size limit reached."));
 
 	if (!ppr) {
-		if ( savedata_create(image_path, blocks) != 0 )
-			return SR_INVALID(CODE("Failed to create PS4 save."));
+		int r = savedata_create(image_path, blocks);
+		if (r != 0)
+			return savedata_create_err(r);
 	}
 	else {
 #ifdef PS5
-		if ( savedata_ppr_create(image_path, blocks, system_blocks) != 0 )
-			return SR_INVALID(CODE("Failed to create PS5 save."));
+		int r = savedata_ppr_create(image_path, blocks, system_blocks);
+		if (r != 0)
+			return savedata_ppr_create_err(r);
 #else
-		return SR_INVALID(CODE("Unsupported arguments \"ppr\" and \"systemBlocks\"."));
+		return SR_INVALID(CODE("The arguments \"ppr\" and \"systemBlocks\" are unsupported."));
 #endif
 	}
 	

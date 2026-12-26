@@ -483,11 +483,9 @@ int savedata_create(const char *image_path, uint32_t blocks)
 		return -7;
 
 	SceFsCreatePfsSaveDataOpt opt;
-	if ( sceFsInitCreatePfsSaveDataOpt(&opt) != 0 ) {
-		return -8;
-	}
+	sceFsInitCreatePfsSaveDataOpt(&opt);
 	if ( sceFsCreatePfsSaveDataImage(&opt, image_path, 0, image_size, sk.dec) != 0 )
-		return -9;
+		return -8;
 
 	return 0;
 }
@@ -576,29 +574,28 @@ int savedata_ppr_create(const char *image_path, uint32_t savedata_blocks, uint32
 		return -3;
 
 	SceFsCreatePprPfsSaveDataOpt opt;
-	if ( sceFsInitCreatePprPfsSaveDataOpt(&opt) != 0 )
-		return -4;
+	sceFsInitCreatePprPfsSaveDataOpt(&opt);
 	if ( sceFsCreatePprPfsSaveDataImage(&opt, image_path, 0, image_size) != 0 )
-		return -5;
+		return -4;
 	if (system_blocks != 0) {
 		if ( sceFsPprSaveDataConvertSize(image_path, savedata_blocks, true) != 0 )
-			return -6;
+			return -5;
 
 		fd = open(image_path, O_WRONLY);
 		if (fd == -1)
-			return -7;
+			return -6;
 		image_size += (uint64_t)savedata_blocks * DEFAULT_BLOCKSIZE_PS5;
 		if ( sceFsUfsAllocateSaveData(fd, image_size, 0, 0) != 0 ) {
 			close(fd);
-			return -8;
+			return -7;
 		}
 		if ( close(fd) == -1 )
-			return -9;
+			return -8;
 
 		PS5Param pp = {0};
 		fill_pp(&pp, 3072);
 		if ( sceFsTransactionSaveDataWriteParam(image_path, &pp, sizeof(pp)) != 0 )
-			return -10;
+			return -9;
 	}
 
 	return 0;
