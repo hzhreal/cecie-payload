@@ -2,6 +2,7 @@
 #include <inttypes.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -155,12 +156,16 @@ exit:
 	return NULL;
 }
 
+#define SHELLCORE_AUTHID UINT64_C(0x4800000000000010)
+#define CECIE_PID_PATH "/data/ceciepid"
+
 int main(void)
 {
+	pid_t pid = getpid();
 #ifdef PS5
-	if ( kernel_set_ucred_authid(getpid(), UINT64_C(0x4800000000000010)) != 0 ) {
+	if ( kernel_set_ucred_authid(pid, SHELLCORE_AUTHID) != 0 ) {
 		fprintf(stderr, "Failed to set auth id.\n");
-		return 1;
+		return EXIT_FAILURE;
 	}
 #endif
 	if ( setuid(0) != 0 ) {
@@ -195,8 +200,26 @@ int main(void)
 		addr.sin_port = htons(port);
 
 		if ( bind(sock, (struct sockaddr *)&addr, sizeof(addr)) != 0 ) {
-			perror("bind");
+			if (errno != EADDRINUSE) {
+				perror("bind");
+				goto retry;
+			}
+			printf("Killing old process...\n");
+			pid_t old_pid;
+			if ( readfile(CECIE_PID_PATH, (uint8_t *)&old_pid, sizeof(old_pid), 0) != sizeof(old_pid) ) {
+				fprintf(stderr, "Failed to read old process ID from file.\n");
+				return EXIT_FAILURE;
+			}
+			if ( kill(old_pid, SIGTERM) != 0 ) {
+				fprintf(stderr, "Failed to kill old process.\n");
+				return EXIT_FAILURE;
+			}
+			unlink(CECIE_PID_PATH);
 			goto retry;
+		}
+		if ( writefile(CECIE_PID_PATH, (uint8_t *)&pid, sizeof(pid)) != 0 ) {
+			fprintf(stderr, "Failed to write process ID to file.");
+			return EXIT_FAILURE;
 		}
 
 		if ( listen(sock, SOMAXCONN) != 0 ) {
